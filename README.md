@@ -1,10 +1,4 @@
-# HackDearborn-5
-
-Repo for the best team at Hack Dearborn 5
-
----
-
-## StudyAthon
+# StudyAthon - HackDearborn5
 
 StudyAthon turns a student's own material into a quiz that adapts to them.
 Agents take in study notes, lecture slides, and recordings, write multiple-choice
