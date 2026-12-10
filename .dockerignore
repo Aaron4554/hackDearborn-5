@@ -1,0 +1,7 @@
+.git/
+.gitignore
+.DS_Store
+StudyAthon/node_modules/
+StudyAthon/agent/.venv/
+StudyAthon/agent/__pycache__/
+StudyAthon/dist/
