@@ -1,7 +1,7 @@
 """Tunable settings for the ingestion agents.
 
 Every value is environment-driven so the team can retune without code changes.
-See ``.env.example``.
+See the single ``StudyAthon/.env.example`` at the app root.
 """
 
 from __future__ import annotations

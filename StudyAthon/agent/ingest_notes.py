@@ -18,7 +18,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
+# Single source of truth for local runs: StudyAthon/.env.
+# In containers the file is absent and the environment is injected instead.
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from study_buddy.ingest.runner import (  # noqa: E402  (after load_dotenv)
     IngestResult,
@@ -58,8 +60,8 @@ async def main() -> int:
 
     if not os.getenv("GOOGLE_API_KEY"):
         raise SystemExit(
-            "GOOGLE_API_KEY is not set. Copy .env.example to .env and add your key "
-            "from Google AI Studio."
+            "GOOGLE_API_KEY is not set. Copy StudyAthon/.env.example to "
+            "StudyAthon/.env and add your key from Google AI Studio."
         )
     if not (args.files or args.url or args.text):
         raise SystemExit("Provide notes via a file argument, --text, or --url.")

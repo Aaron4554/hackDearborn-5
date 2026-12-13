@@ -1,6 +1,7 @@
 import asyncio
 import os
 from contextlib import suppress
+from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
@@ -13,7 +14,9 @@ from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
-load_dotenv()
+# Single source of truth for local runs: StudyAthon/.env.
+# In containers the file is absent and Compose injects the variables instead.
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from study_buddy.flashcards import generate_flashcards
 from study_buddy.agent import root_agent

@@ -158,7 +158,7 @@ export function agentUrl(): string {
   const raw = process.env.EXPO_PUBLIC_AGENT_API_URL?.trim();
   if (!raw) {
     throw new AgentError(
-      'EXPO_PUBLIC_AGENT_API_URL is not set. Copy .env.example to .env and restart with `npx expo start -c`.',
+      'EXPO_PUBLIC_AGENT_API_URL is not set. Copy .env.example to .env in StudyAthon/ and restart with `npx expo start -c`.',
       -1,
     );
   }

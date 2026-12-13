@@ -4,14 +4,14 @@ services:
       context: ./StudyAthon/agent
     container_name: studyathon-agent
     env_file:
-      - path: ./StudyAthon/agent/.env
+      # Single env file shared with the Expo app. Compose does not read this for
+      # ${...} substitution, so use `docker compose --env-file StudyAthon/.env up`
+      # when you want the web build URL below to come from the file.
+      - path: ./StudyAthon/.env
         required: false
     environment:
       # Ensure the API is reachable from other containers / the host mapping.
       PORT: "8000"
-      # You can also export GOOGLE_API_KEY in your shell instead of using agent/.env.
-      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
-      GOOGLE_GENAI_USE_VERTEXAI: ${GOOGLE_GENAI_USE_VERTEXAI:-FALSE}
     ports:
       - "8000:8000"
     healthcheck:
@@ -27,8 +27,10 @@ services:
       context: ./StudyAthon
       args:
         # Baked into the static web bundle at build time (Expo EXPO_PUBLIC_* rule).
-        # This must be a URL reachable from the user's browser.
-        EXPO_PUBLIC_AGENT_API_URL: "http://localhost:8000"
+        # This must be a URL reachable from the user's browser. Run
+        # `docker compose --env-file StudyAthon/.env up --build` to source it
+        # from the single env file; otherwise this local default is used.
+        EXPO_PUBLIC_AGENT_API_URL: ${EXPO_PUBLIC_AGENT_API_URL:-http://localhost:8000}
     container_name: studyathon-web
     ports:
       - "8080:80"

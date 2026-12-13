@@ -70,13 +70,19 @@ the API key server-side and owns all the agent logic.
 
 ## Running it
 
+Copy the single env file once and set `GOOGLE_API_KEY` plus
+`EXPO_PUBLIC_AGENT_API_URL` in it:
+
+```sh
+cp StudyAthon/.env.example StudyAthon/.env
+```
+
 Backend:
 
 ```sh
 cd StudyAthon/agent
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env        # add a Gemini API key from Google AI Studio
 python3 server.py            # http://localhost:8000/health
 ```
 
@@ -84,12 +90,14 @@ App:
 
 ```sh
 cd StudyAthon
-cp .env.example .env        # set EXPO_PUBLIC_AGENT_API_URL to match the backend
 npm install                 # install node.js dependencies
 npx expo start -c           # restart with -c after editing .env
 ```
 
-If port 8000 is taken, change `PORT` in `StudyAthon/agent/.env` and `EXPO_PUBLIC_AGENT_API_URL` in `StudyAthon/.env` to the same value. For full setup and troubleshooting, see `StudyAthon/AGENTS.md`.
+`StudyAthon/.env` is shared by the backend and the Expo app, so there is no second
+env file to keep in sync. If port 8000 is taken, change `PORT` and
+`EXPO_PUBLIC_AGENT_API_URL` in `StudyAthon/.env` to the same value. For full setup
+and troubleshooting, see `StudyAthon/AGENTS.md`.
 
 `StudyAthon/agent/README.md` has the endpoint reference, the ingestion agent
 graph, and the tuning knobs. `StudyAthon/docs/diagrams/` has two diagrams worth

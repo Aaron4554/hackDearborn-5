@@ -240,7 +240,13 @@ replayed rather than regenerated. See *Free-tier quota* above.
 
    `python-multipart` is required by FastAPI for the `/ingest` form fields.
 
-3. Copy `.env.example` to `.env` and add a Gemini API key from Google AI Studio.
+3. Create the single env file from the app root (`StudyAthon/`) and add a Gemini
+   API key from Google AI Studio. It is shared with the Expo app:
+
+   ```sh
+   cp .env.example .env
+   ```
+
    Keep `GOOGLE_GENAI_USE_VERTEXAI=FALSE` to stay on the Developer API.
 4. Start the API:
 
@@ -249,14 +255,14 @@ replayed rather than regenerated. See *Free-tier quota* above.
    ```
 
    The health check is at `http://localhost:8000/health`. If that port is taken,
-   set `PORT` in `.env` — a stale server on 8000 answers `404` to `/health`,
-   which looks like a broken backend rather than the wrong process.
+   set `PORT` in `StudyAthon/.env` — a stale server on 8000 answers `404` to
+   `/health`, which looks like a broken backend rather than the wrong process.
 
-5. Set `EXPO_PUBLIC_AGENT_API_URL=http://localhost:8000` in `StudyAthon/.env`.
-   The client uses Expo's development host for physical devices and Android's
-   emulator host alias when needed. For a release build or a custom network, set
-   this variable to a backend URL reachable from that device. Restart Expo after
-   changing `.env` with `npx expo start -c`.
+5. Set `EXPO_PUBLIC_AGENT_API_URL=http://localhost:8000` in the same
+   `StudyAthon/.env`. The client uses Expo's development host for physical
+   devices and Android's emulator host alias when needed. For a release build or
+   a custom network, set this variable to a backend URL reachable from that
+   device. Restart Expo after changing `.env` with `npx expo start -c`.
 
 ### Deploying the web app
 
@@ -268,13 +274,14 @@ embedded in the JavaScript bundle at build time. Do not use `localhost` for a
 deployed site, and never put `GOOGLE_API_KEY` in an `EXPO_PUBLIC_*` variable.
 Rebuild and redeploy the web app after changing this value.
 
-The mobile app accepts the server URL as a public setting; never put `GOOGLE_API_KEY`
-in the Expo app's `.env` file.
+The mobile app accepts the server URL as a public setting. The key lives in the
+same `StudyAthon/.env`, but only the Python backend reads it; Expo inlines just
+`EXPO_PUBLIC_*` values, so never prefix the key with `EXPO_PUBLIC_`.
 
-`load_dotenv()` searches upward from the script's own directory, so the server
-finds `agent/.env` no matter which directory you launch it from. It switches to
-the *current* directory under a debugger or REPL though, so set the launch `cwd`
-to `agent/` when debugging from an IDE.
+The backend calls `load_dotenv()` with the explicit path
+`StudyAthon/.env` (the parent of `agent/`), so it finds the single config file no
+matter which directory you launch it from. In Docker the file is absent and
+Compose injects the variables instead.
 
 ## Customize the agent
 
@@ -293,7 +300,7 @@ ADK's Python `Runner` API. The `/chat` adapter passes `{ "message": "..." }`
 through as a single text part; the `/ingest` adapter converts form fields into
 Gemini parts.
 
-Knobs in `.env` are read once at import time by `study_buddy/settings.py`:
+Knobs in `StudyAthon/.env` are read once at import time by `study_buddy/settings.py`:
 
 | Variable | Default | Effect |
 | --- | --- | --- |
