@@ -132,7 +132,7 @@ images are inlined.
 python -m unittest discover -s tests
 ```
 
-138 tests, no model calls and no network. They cover MIME guessing, YouTube URL
+140 tests, no model calls and no network. They cover MIME guessing, YouTube URL
 detection, state JSON rendering, schema leniency, stage wiring, upload
 validation, the whole retry/quota classification policy, every branch of the
 study loop's transition rules, the session state machine, and the `/study/*`

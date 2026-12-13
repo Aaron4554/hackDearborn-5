@@ -1,0 +1,38 @@
+services:
+  agent:
+    build:
+      context: ./StudyAthon/agent
+    container_name: studyathon-agent
+    env_file:
+      - path: ./StudyAthon/agent/.env
+        required: false
+    environment:
+      # Ensure the API is reachable from other containers / the host mapping.
+      PORT: "8000"
+      # You can also export GOOGLE_API_KEY in your shell instead of using agent/.env.
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GOOGLE_GENAI_USE_VERTEXAI: ${GOOGLE_GENAI_USE_VERTEXAI:-FALSE}
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./StudyAthon
+      args:
+        # Baked into the static web bundle at build time (Expo EXPO_PUBLIC_* rule).
+        # This must be a URL reachable from the user's browser.
+        EXPO_PUBLIC_AGENT_API_URL: "http://localhost:8000"
+    container_name: studyathon-web
+    ports:
+      - "8080:80"
+    depends_on:
+      agent:
+        condition: service_healthy
+    restart: unless-stopped
