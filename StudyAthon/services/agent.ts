@@ -164,7 +164,11 @@ export function agentUrl(): string {
   }
   const url = new URL(raw);
 
-  if (!__DEV__ && isLoopback(url.hostname)) {
+  // A production build pointing at loopback only works when the app itself is
+  // being served from loopback, such as the local Docker web container. A
+  // deployed web app or a native release build with localhost is broken, so
+  // keep failing loudly for that case.
+  if (!__DEV__ && isLoopback(url.hostname) && !isServedFromLoopback()) {
     throw new AgentError(
       'This deployed app is configured with localhost. Deploy the FastAPI backend, then set EXPO_PUBLIC_AGENT_API_URL to its public HTTPS URL and rebuild the web app.',
       -1,
@@ -194,6 +198,14 @@ export function agentUrl(): string {
 
 function isLoopback(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '0.0.0.0';
+}
+
+/** True when this web app is itself being viewed from localhost. */
+function isServedFromLoopback(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') {
+    return false;
+  }
+  return isLoopback(window.location.hostname);
 }
 
 /**
