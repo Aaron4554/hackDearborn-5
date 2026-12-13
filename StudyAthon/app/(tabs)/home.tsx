@@ -259,6 +259,7 @@ export default function HomeScreen() {
             placeholderTextColor={theme.textMuted}
             multiline
             blurOnSubmit={true}
+            autoCorrect={true}
             returnKeyType="done"
             onSubmitEditing={() => {
               Keyboard.dismiss();
