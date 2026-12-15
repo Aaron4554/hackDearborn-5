@@ -32,6 +32,9 @@ _YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"}
 _EXTRA_MIME_TYPES = {
     ".pdf": "application/pdf",
     ".md": "text/markdown",
+    ".txt": "text/plain",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".ppt": "application/vnd.ms-powerpoint",
     ".m4a": "audio/mp4",
     ".webm": "video/webm",
 }
@@ -69,6 +72,9 @@ _MAGIC_PREFIXES: dict[str, tuple[bytes, ...]] = {
     "image/png": (b"\x89PNG\r\n\x1a\n",),
     "image/jpeg": (b"\xff\xd8\xff",),
     "image/webp": (b"RIFF",),
+    # PPTX is a ZIP container (OOXML). A bare .ppt is legacy OLE2.
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation": (b"PK\x03\x04",),
+    "application/vnd.ms-powerpoint": (b"\xd0\xcf\x11\xe0",),
 }
 
 

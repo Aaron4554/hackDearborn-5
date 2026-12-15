@@ -1,6 +1,15 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 
+export type StudyMaterialFile = {
+  uri: string;
+  name: string;
+  mimeType?: string;
+  size?: number;
+  /** Present on web when selected via expo-document-picker. */
+  webFile?: File | Blob;
+}
+
 /**
  * Typed client for the StudyAthon ADK backend.
  *
@@ -82,6 +91,7 @@ export type AdvanceResponse = {
 export type StudySessionRequest = {
   text?: string;
   urls?: string[];
+  files?: StudyMaterialFile[];
   questionCount?: number;
   timerMinutes?: number | null;
   educationLevel?: string;
@@ -336,6 +346,18 @@ export async function createStudySession(
   if (request.text?.trim()) form.append("text", request.text.trim());
   for (const link of request.urls ?? []) {
     if (link.trim()) form.append("urls", link.trim());
+  }
+  for (const file of request.files ?? []) {
+    if (Platform.OS === "web") {
+      const blob = file.webFile ?? (await (await fetch(file.uri)).blob());
+      form.append("files", blob, file.name);
+    } else {
+      form.append("files", {
+        uri: file.uri,
+        name: file.name,
+        type: file.mimeType || "application/octet-stream",
+      } as unknown as Blob);
+    }
   }
   if (request.questionCount != null) {
     form.append("question_count", String(request.questionCount));

@@ -36,6 +36,7 @@ from study_buddy.study.session import SessionError, UnknownSession
 # multi-megabyte payload through the Gemini request. Uploaded study material is
 # normally well under this.
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+MAX_UPLOAD_FILES = 4
 
 APP_NAME = "study_buddy"
 session_service = InMemorySessionService()
@@ -264,13 +265,19 @@ async def ingest(
     Runs four model calls in sequence, so this is slow by design (tens of
     seconds). It is a batch operation, not something to call on a keystroke.
     """
+    if len(files) > MAX_UPLOAD_FILES:
+        raise HTTPException(
+            status_code=422,
+            detail=f"You can upload up to {MAX_UPLOAD_FILES} files at a time.",
+        )
+
     uploads: list[tuple[str, bytes, str | None]] = []
     for upload in files:
         data = await upload.read()
         if len(data) > MAX_UPLOAD_BYTES:
             raise HTTPException(
                 status_code=413,
-                detail=f"{upload.filename or 'file'} exceeds the upload size limit.",
+                detail=f"{upload.filename or 'file'} exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB file size limit.",
             )
         uploads.append((upload.filename or "upload", data, upload.content_type))
 
@@ -380,13 +387,19 @@ async def create_study_session(
 
     Slow by design: ingestion is four sequential model calls, tens of seconds.
     """
+    if len(files) > MAX_UPLOAD_FILES:
+        raise HTTPException(
+            status_code=422,
+            detail=f"You can upload up to {MAX_UPLOAD_FILES} files at a time.",
+        )
+
     uploads: list[tuple[str, bytes, str | None]] = []
     for upload in files:
         data = await upload.read()
         if len(data) > MAX_UPLOAD_BYTES:
             raise HTTPException(
                 status_code=413,
-                detail=f"{upload.filename or 'file'} exceeds the upload size limit.",
+                detail=f"{upload.filename or 'file'} exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB file size limit.",
             )
         uploads.append((upload.filename or "upload", data, upload.content_type))
 

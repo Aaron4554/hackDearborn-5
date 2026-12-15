@@ -14,18 +14,50 @@ import {
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as DocumentPicker from 'expo-document-picker';
 
 import { useStudy } from '@/contexts/StudyContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import type { Theme } from '@/constants/theme';
+import type { StudyMaterialFile } from '@/services/agent';
 
 const MIN_QUESTIONS = 1;
 const MAX_QUESTIONS = 50;
 const MIN_MINUTES = 5;
 const MAX_MINUTES = 120;
+const MAX_FILES = 4;
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 const COUNT_PRESETS = [5, 10, 20, 30, 50];
+
+const ALLOWED_EXTENSIONS = new Set(['pdf', 'md', 'markdown', 'txt', 'pptx']);
+const ALLOWED_MIME_TYPES = new Set([
+  'application/pdf',
+  'text/markdown',
+  'text/plain',
+  'text/x-markdown',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.ms-powerpoint',
+]);
+
+function fileExtension(name: string): string {
+  const match = /\.([^.]+)$/.exec(name.trim().toLowerCase());
+  return match?.[1] ?? '';
+}
+
+function isAllowedFile(name: string, mimeType?: string | null): boolean {
+  const ext = fileExtension(name);
+  if (ALLOWED_EXTENSIONS.has(ext)) return true;
+  const mime = (mimeType ?? '').toLowerCase().split(';')[0].trim();
+  if (!mime) return false;
+  return ALLOWED_MIME_TYPES.has(mime);
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 /**
  * Ingestion is four sequential model calls, so a cold session can take a while.
@@ -48,11 +80,16 @@ export default function StudySetupScreen() {
 
   const [text, setText] = useState(params.topic || params.text || '');
   const [url, setUrl] = useState('');
+  const [files, setFiles] = useState<StudyMaterialFile[]>([]);
+  const [fileError, setFileError] = useState('');
   const [questionCount, setQuestionCount] = useState(10);
   const [timerOn, setTimerOn] = useState(false);
   const [timerMinutes, setTimerMinutes] = useState(20);
 
-  const canStart = useMemo(() => text.trim().length > 0 || url.trim().length > 0, [text, url]);
+  const canStart = useMemo(
+    () => text.trim().length > 0 || url.trim().length > 0 || files.length > 0,
+    [text, url, files.length],
+  );
 
   const bumpCount = (delta: number) => {
     setQuestionCount((current) => Math.min(MAX_QUESTIONS, Math.max(MIN_QUESTIONS, current + delta)));
@@ -62,11 +99,84 @@ export default function StudySetupScreen() {
     setTimerMinutes((current) => Math.min(MAX_MINUTES, Math.max(MIN_MINUTES, current + delta)));
   };
 
+  const pickFiles = async () => {
+    setFileError('');
+    const remaining = MAX_FILES - files.length;
+    if (remaining <= 0) {
+      setFileError(`You can add up to ${MAX_FILES} files.`);
+      return;
+    }
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        multiple: true,
+        copyToCacheDirectory: true,
+        type: [
+          'application/pdf',
+          'text/markdown',
+          'text/plain',
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          'application/vnd.ms-powerpoint',
+          '.md',
+          '.markdown',
+          '.txt',
+          '.pdf',
+          '.pptx',
+        ],
+      });
+      if (result.canceled) return;
+
+      const next: StudyMaterialFile[] = [];
+      const issues: string[] = [];
+      for (const asset of result.assets) {
+        const name = asset.name || 'upload';
+        const mimeType = asset.mimeType ?? undefined;
+        const size = asset.size ?? undefined;
+        if (!isAllowedFile(name, mimeType)) {
+          issues.push(`${name}: unsupported file type. Use PDF, Markdown, TXT, or PPTX.`);
+          continue;
+        }
+        if (typeof size === 'number' && size > MAX_FILE_BYTES) {
+          issues.push(`${name}: over the 25 MB limit.`);
+          continue;
+        }
+        if (files.some((f) => f.name === name && f.size === size) || next.some((f) => f.name === name && f.size === size)) {
+          issues.push(`${name}: already added.`);
+          continue;
+        }
+        next.push({
+          uri: asset.uri,
+          name,
+          mimeType,
+          size,
+          webFile: (asset as { file?: File }).file,
+        });
+      }
+
+      const available = Math.max(0, remaining - next.length);
+      const accepted = next.slice(0, remaining);
+      if (next.length > remaining) {
+        issues.push(`Only ${remaining} more file${remaining === 1 ? '' : 's'} can be added (max ${MAX_FILES}).`);
+      }
+      if (accepted.length > 0) setFiles((current) => [...current, ...accepted]);
+      if (issues.length > 0) setFileError(issues[0]);
+      void available;
+    } catch {
+      setFileError('Could not open the file picker. Please try again.');
+    }
+  };
+
+  const removeFile = (index: number) => {
+    setFileError('');
+    setFiles((current) => current.filter((_, i) => i !== index));
+  };
+
   const onStart = async () => {
     if (!canStart) return;
+    setFileError('');
     const ok = await start({
       text,
       urls: url.trim() ? [url.trim()] : [],
+      files,
       questionCount,
       timerMinutes: timerOn ? timerMinutes : null,
       educationLevel: personalInfo?.educationLevel,
@@ -138,6 +248,59 @@ export default function StudySetupScreen() {
                 value={url}
               />
             </View>
+
+            <View style={styles.divider} />
+
+            <View style={styles.uploadRow}>
+              <View style={styles.flex}>
+                <Text style={styles.uploadTitle}>Files</Text>
+                <Text style={styles.uploadHint}>PDF, Markdown, TXT, or PPTX. Up to 4 files, 25 MB each.</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add study files"
+                disabled={busy || files.length >= MAX_FILES}
+                onPress={() => void pickFiles()}
+                style={({ pressed }) => [
+                  styles.addFileButton,
+                  (busy || files.length >= MAX_FILES) && styles.addFileButtonDisabled,
+                  pressed && !(busy || files.length >= MAX_FILES) && styles.addFileButtonPressed,
+                ]}
+              >
+                <Feather name="paperclip" size={14} color={theme.accentText} />
+                <Text style={styles.addFileButtonText}>Add file</Text>
+              </Pressable>
+            </View>
+
+            {files.length > 0 ? (
+              <View style={styles.fileList}>
+                {files.map((file, index) => (
+                  <View key={`${file.name}-${file.size ?? 0}-${index}`} style={styles.fileChip}>
+                    <View style={styles.fileChipIcon}>
+                      <Ionicons name="document-attach-outline" size={14} color={theme.accentText} />
+                    </View>
+                    <View style={styles.flex}>
+                      <Text numberOfLines={1} style={styles.fileName}>{file.name}</Text>
+                      <Text style={styles.fileMeta}>
+                        {fileExtension(file.name).toUpperCase() || 'FILE'}
+                        {typeof file.size === 'number' ? ` · ${formatBytes(file.size)}` : ''}
+                      </Text>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${file.name}`}
+                      hitSlop={8}
+                      onPress={() => removeFile(index)}
+                      style={({ pressed }) => [styles.removeFileButton, pressed && styles.removeFileButtonPressed]}
+                    >
+                      <Feather name="x" size={14} color={theme.textSecondary} />
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            {fileError ? <Text style={styles.inlineError}>{fileError}</Text> : null}
           </View>
 
           <View style={styles.card}>
@@ -228,7 +391,7 @@ export default function StudySetupScreen() {
           </Pressable>
 
           {!canStart ? (
-            <Text style={styles.footnote}>Add some notes or a link to get started.</Text>
+            <Text style={styles.footnote}>Add notes, a link, or a file to get started.</Text>
           ) : null}
         </ScrollView>
 
@@ -359,6 +522,55 @@ function buildStyles(theme: Theme) {
   divider: { height: 1, backgroundColor: theme.accentSoft, marginVertical: 12 },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   linkInput: { flex: 1, color: theme.textBody, fontSize: 14, padding: 0 },
+  uploadRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  uploadTitle: { color: theme.accentText, fontSize: 13, fontWeight: '700' },
+  uploadHint: { color: theme.textMuted, fontSize: 12, lineHeight: 17, marginTop: 3 },
+  addFileButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+    backgroundColor: theme.surfaceSoft,
+    borderWidth: 1,
+    borderColor: theme.border,
+  },
+  addFileButtonPressed: { backgroundColor: theme.accentSoft },
+  addFileButtonDisabled: { opacity: 0.5 },
+  addFileButtonText: { color: theme.accentText, fontSize: 12, fontWeight: '700' },
+  fileList: { gap: 8, marginTop: 12 },
+  fileChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: theme.surfaceAlt,
+    borderWidth: 1,
+    borderColor: theme.border,
+  },
+  fileChipIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    backgroundColor: theme.surfaceSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fileName: { color: theme.textBody, fontSize: 13, fontWeight: '600' },
+  fileMeta: { color: theme.textMuted, fontSize: 11, marginTop: 2 },
+  removeFileButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: theme.surface,
+  },
+  removeFileButtonPressed: { backgroundColor: theme.accentSoft },
+  inlineError: { color: theme.dangerText, fontSize: 12, lineHeight: 17, marginTop: 10 },
 
   stepperRow: {
     flexDirection: 'row',
